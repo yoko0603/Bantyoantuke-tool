@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>番長番付 対決未勝利（駆け抜け）判別ツール</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    line-height: 1.5;
+  }
+  .tool {
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .header-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+  h1 {
+    font-size: 16px;
+    margin: 0 0 4px;
+    font-weight: 700;
+  }
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .panel h2 {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0;
+    font-weight: 700;
+  }
+  .sample-btn, .add-btn {
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: #334155;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .lcd-row, .entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .history .entry + .entry {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+  }
+  .entry.extra {
+    display: none;
+  }
+  .entry.extra.visible {
+    display: flex;
+  }
+  label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .label-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+    margin-left: 4px;
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .field input {
+    width: 112px;
+    padding: 8px 10px;
+    font-size: 16px;
+    text-align: right;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: var(--text);
+    outline: none;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    background: #ffffff;
+  }
+  .field span {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 600;
+    width: 14px;
+  }
+  .setting-row {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .setting-row input {
+    width: 68px;
+    padding: 5px 8px;
+    font-size: 13px;
+    text-align: right;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #f8fafc;
+  }
+  output#result {
+    display: block;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 15.5px;
+    font-weight: 700;
+    text-align: center;
+    border: 1px solid transparent;
+  }
+  output#result[data-state="unknown"] {
+    background: #f1f5f9;
+    color: #64748b;
+    border-color: #e2e8f0;
+  }
+  output#result[data-state="short"] {
+    background: linear-gradient(90deg, #eff6ff, #dbeafe);
+    color: #1e40af;
+    border-color: #bfdbfe;
+  }
+  output#result[data-state="caution"] {
+    background: linear-gradient(90deg, #fffbeb, #fef3c7);
+    color: #92400e;
+    border-color: #fde68a;
+  }
+  output#result[data-state="normal"] {
+    background: linear-gradient(90deg, #f8fafc, #f1f5f9);
+    color: #475569;
+    border-color: #cbd5e1;
+  }
+  .meter-track {
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+  .meter-bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .calc-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .calc-formula {
+    font-weight: 700;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .action-row {
+    display: flex;
+    gap: 8px;
+  }
+  .clear-btn {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .guide-note {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin: 0;
+  }
+</style>
+</head>
+<body>
+<main class="tool">
+  <div class="header-card">
+    <h1>番長番付 対決未勝利判別ツール</h1>
+    <p class="subtitle">AT終了時点のズレ算出（CZ1回＝12G補正）と履歴間隔から599G＋α短縮を推定します</p>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>実機・液晶情報</h2>
+      <button type="button" class="sample-btn" id="sampleBtn">計算例を反映（液晶508G）</button>
+    </div>
+    <div class="lcd-row">
+      <label for="lcdGames">液晶AT間G数</label>
+      <div class="field"><input id="lcdGames" type="number" min="0" step="1" inputmode="numeric" placeholder="—"><span>G</span></div>
+    </div>
+  </section>
+
+  <section class="panel history">
+    <div class="panel-head">
+      <h2>データ機G数（現在〜過去履歴）</h2>
+      <button type="button" class="add-btn" id="toggleExtraBtn">＋4〜5回前を表示</button>
+    </div>
+    <div class="entry"><label for="dataNow">現在</label><div class="field"><input id="dataNow" type="number" min="0" step="1" inputmode="numeric" placeholder="—"><span>G</span></div></div>
+    <div class="entry"><label for="data1">前回<span class="label-sub">1回前</span></label><div class="field"><input id="data1" type="number" min="0" step="1" inputmode="numeric" placeholder="—"><span>G</span></div></div>
+    <div class="entry"><label for="data2">2回前</label><div class="field"><input id="data2" type="number" min="0" step="1" inputmode="numeric" placeholder="—"><span>G</span></div></div>
+    <div class="entry"><label for="data3">3回前</label><div class="field"><input id="data3" type="number" min="0" step="1" inputmode="numeric" placeholder="—"><span>G</span></div></div>
+    <div class="entry extra" id="extra4"><label for="data4">4回前</label><div class="field"><input id="data4" type="number" min="0" step="1" inputmode="numeric" placeholder="—"><span>G</span></div></div>
+    <div class="entry extra" id="extra5"><label for="data5">5回前</label><div class="field"><input id="data5" type="number" min="0" step="1" inputmode="numeric" placeholder="—"><span>G</span></div></div>
+
+    <div class="setting-row">
+      <span>CZ1回あたりのデータ機ズレ補正（初期値 12G）</span>
+      <div><input id="czUnit" type="number" min="5" max="25" step="1" value="12"> G</div>
+    </div>
+  </section>
+
+  <section class="panel result-panel">
+    <div class="panel-head">
+      <h2>判別結果</h2>
+    </div>
+    <output id="result" data-state="unknown" aria-live="polite">不明</output>
+    <div class="meter-track">
+      <div id="meterBar" class="meter-bar" style="width: 0%; background: linear-gradient(90deg, #94a3b8, #cbd5e1);"></div>
+    </div>
+    <div class="calc-box" id="calcBox">
+      <div>液晶AT間G数とデータ機の現在G数（CZスルー時は前回以降も順）を入力してください。</div>
+    </div>
+  </section>
+
+  <div class="action-row">
+    <button type="button" class="clear-btn" id="clearBtn">入力をクリア</button>
+  </div>
+
+  <div class="panel">
+    <p class="guide-note">
+      目安：ズレ25〜28G付近＝最終70枚（対決敗北）、ズレ45G付近＝200枚、ズレ77G付近＝500枚。履歴間隔は1つ前のボーナス枚数を反映するため、連チャン履歴がある場合はスランプグラフの出玉推移と合わせてご確認ください。
+    </p>
+  </div>
+</main>
+
+<script>
+  const inputIds = ['lcdGames', 'dataNow', 'data1', 'data2', 'data3', 'data4', 'data5', 'czUnit'];
+  const dataIds = ['dataNow', 'data1', 'data2', 'data3', 'data4', 'data5'];
+  const labels = ['現在', '前回', '2回前', '3回前', '4回前', '5回前'];
+
+  const resultEl = document.getElementById('result');
+  const meterBar = document.getElementById('meterBar');
+  const calcBox = document.getElementById('calcBox');
+
+  function getNum(id) {
+    const raw = document.getElementById(id).value;
+    if (raw === '' || raw === null) return null;
+    const n = Number(raw);
+    return Number.isNaN(n) ? null : n;
+  }
+
+  function renderState(state, title, widthPct, gradient, htmlLines) {
+    resultEl.dataset.state = state;
+    resultEl.textContent = title;
+    meterBar.style.width = widthPct + '%';
+    meterBar.style.background = gradient;
+    calcBox.innerHTML = htmlLines.map(line => `<div>${line}</div>`).join('');
+  }
+
+  function judge() {
+    const lcd = getNum('lcdGames');
+    const now = getNum('dataNow');
+    const czUnit = getNum('czUnit') ?? 12;
+
+    if (lcd === null || now === null) {
+      renderState(
+        'unknown',
+        '不明',
+        0,
+        'linear-gradient(90deg, #94a3b8, #cbd5e1)',
+        ['液晶AT間G数とデータ機の現在G数を入力してください。']
+      );
+      return;
+    }
+
+    // 現在から連続して入力されているデータ機履歴を取得
+    const seq = [];
+    let gapDetected = false;
+    let ended = false;
+    for (let i = 0; i < dataIds.length; i++) {
+      const v = getNum(dataIds[i]);
+      if (v === null) {
+        ended = true;
+      } else {
+        if (ended) gapDetected = true;
+        else seq.push(v);
+      }
+    }
+
+    if (gapDetected) {
+      renderState(
+        'unknown',
+        '入力順序を確認してください',
+        0,
+        'linear-gradient(90deg, #94a3b8, #cbd5e1)',
+        ['途中の履歴が空欄になっています。「現在」から「前回」「2回前」の順で連続して入力してください。']
+      );
+      return;
+    }
+
+    // AT終了時点でのズレ Δ = 合計G数 - (CZ回数 × czUnit) - 液晶G数 が15G以上になる最小のCZ回数を特定
+    let foundK = null;
+    let sumG = 0;
+    let offset = null;
+
+    for (let k = 0; k < seq.length; k++) {
+      sumG += seq[k];
+      const netG = sumG - (k * czUnit);
+      const diff = netG - lcd;
+      if (diff >= 15) {
+        foundK = k;
+        offset = diff;
+        break;
+      }
+    }
+
+    if (foundK === null) {
+      const totalEntered = seq.reduce((a, b) => a + b, 0);
+      const maxK = seq.length - 1;
+      const currentShortage = lcd - (totalEntered - maxK * czUnit);
+      renderState(
+        'unknown',
+        '履歴不足（さらに前の履歴が必要）',
+        15,
+        'linear-gradient(90deg, #94a3b8, #cbd5e1)',
+        [
+          `入力合計 ${totalEntered}G（CZ ${maxK}回補正後 ${totalEntered - maxK * czUnit}G）が液晶 ${lcd}G に届いていません（残り約 ${currentShortage + 27}G 分）。`,
+          'CZスルー回数がさらに多いケースです。下の履歴欄（2回前・3回前・4〜5回前）を追加で入力してください。'
+        ]
+      );
+      return;
+    }
+
+    // 計算式テキストの作成
+    const usedTerms = seq.slice(0, foundK + 1).join('G + ') + 'G';
+    const netAfterCz = sumG - foundK * czUnit;
+    const formulaHtml = foundK === 0
+      ? `<div class="calc-formula">ズレ算出：現在 ${sumG}G － 液晶 ${lcd}G ＝ <strong>${offset}G</strong>（CZスルーなし）</div>`
+      : `<div class="calc-formula">① AT後合計：${usedTerms} ＝ ${sumG}G<br>② CZ補正：${sumG}G － (${foundK}回 × ${czUnit}G) ＝ ${netAfterCz}G<br>③ ズレ予測：${netAfterCz}G － 液晶 ${lcd}G ＝ <strong>${offset}G</strong>（CZ ${foundK}回スルー）</div>`;
+
+    // AT中の残り履歴（foundK より前の履歴が入力されている場合）
+    const atHist = seq.slice(foundK + 1); // atHist[0] = 最終ボーナスの信号G数, atHist[1] = 1つ前のボーナスの信号G数...
+
+    // ケース1: 最終ボーナスのズレが42G以上（200枚＝45G付近、500枚＝77G付近）
+    if (offset >= 42) {
+      const estCoins = offset >= 68 ? '約500枚以上' : '約200枚以上';
+      renderState(
+        'normal',
+        '対決勝利あり濃厚（通常天井999G＋α想定）',
+        20,
+        'linear-gradient(90deg, #94a3b8, #cbd5e1)',
+        [
+          formulaHtml,
+          `AT終了時点のズレが <strong>${offset}G</strong>（42G以上）のため、最後のボーナスが <strong>${estCoins}払い出し（対決勝利）</strong> だった可能性が高い波形です。`,
+          '※上位AT・エンディング終了後の場合は同様に599G＋αへ短縮されるため、大量獲得直後かどうかはスランプグラフでご確認ください。'
+        ]
+      );
+      return;
+    }
+
+    // ケース2: 境界帯（36G〜41G）
+    if (offset >= 36 && offset <= 41) {
+      renderState(
+        'caution',
+        '境界ゾーン（スランプグラフ確認推奨）',
+        55,
+        'linear-gradient(90deg, #f59e0b, #fbbf24)',
+        [
+          formulaHtml,
+          `ズレ予測が <strong>${offset}G</strong>（36〜41Gの境界帯）です。CZのゲーム数延長や信号ラグを伴う70枚敗北のほか、早め消化の200枚払い出しも重なる領域です。`,
+          'スランプグラフを確認し、前回ATでの出玉増加がごくわずか（70枚払い出し程度）であれば対決未勝利の期待が高まります。'
+        ]
+      );
+      return;
+    }
+
+    // ケース3: ズレ 15〜35G（25〜28G付近 ＝ 最終ボーナスは70枚・対決敗北濃厚）
+    if (atHist.length === 0) {
+      // AT中の信号G数が未入力（例：画像2のようにAT後区間の履歴だけで判定した状態）
+      const nextLabel = labels[foundK + 1] || 'さらに1つ前の履歴';
+      renderState(
+        'short',
+        '最終対決負け濃厚（短縮599G＋α有力）',
+        82,
+        'linear-gradient(90deg, #2563eb, #38bdf8)',
+        [
+          formulaHtml,
+          `ズレ予測が <strong>${offset}G</strong>（目安25〜28G付近）のため、前回ATの最終ボーナスは <strong>70枚払い出し（対決敗北）濃厚</strong> です。`,
+          `単発ATであれば対決未勝利濃厚となります。連チャン途中で200枚以上の勝利を挟んでいないか、「${nextLabel}」のG数（約27〜38G以下か）とスランプグラフを合わせて確認してください。`
+        ]
+      );
+      return;
+    }
+
+    const lastBonusSignal = atHist[0]; // 最終ボーナス開始時の信号G数
+
+    // 最終ボーナスの信号間隔自体が43G〜140Gある場合（直前ボーナスで200枚〜500枚勝利→引き戻して最後70枚敗北、または通常AT直撃）
+    if (lastBonusSignal >= 43 && lastBonusSignal <= 140) {
+      renderState(
+        'caution',
+        '要注意：連チャン途中勝利（または直撃単発）の可能性',
+        40,
+        'linear-gradient(90deg, #f59e0b, #fbbf24)',
+        [
+          formulaHtml,
+          `最終ボーナス自体のズレは <strong>${offset}G</strong>（70枚敗北目安）ですが、最終ボーナスの信号G数が <strong>${lastBonusSignal}G</strong> と長くなっています。`,
+          '「1つ前のボーナスで200枚〜500枚勝利した後に引き戻して最後だけ70枚で終わったケース」または「通常時AT直撃の単発」が考えられるため、スランプグラフで前回ATの獲得枚数を必ず確認してください。'
+        ]
+      );
+      return;
+    }
+
+    // 3連以上で途中に長い信号間隔（例：27G → 90G → 28G）が挟まっている場合
+    if (atHist.length >= 3 && atHist[1] >= 43 && atHist[1] <= 140 && atHist[2] >= 18 && atHist[2] <= 42) {
+      renderState(
+        'normal',
+        '途中勝利あり濃厚（連チャン内に200枚以上推定）',
+        25,
+        'linear-gradient(90deg, #94a3b8, #cbd5e1)',
+        [
+          formulaHtml,
+          `最終ボーナスはズレ <strong>${offset}G</strong>（70枚敗北）ですが、AT中の履歴（${atHist[2]}G → <strong>${atHist[1]}G</strong> → ${atHist[0]}G）に長い間隔が含まれており、途中で200枚〜500枚の対決勝利を経由している可能性が高い波形です。`
+        ]
+      );
+      return;
+    }
+
+    // 最終ボーナス信号も約18〜42G（単発の約27G、または70枚＋仁王像引き戻しの約28〜38G）に収まっている場合
+    renderState(
+      'short',
+      '対決未勝利濃厚（短縮天井599G＋α有力）',
+      92,
+      'linear-gradient(90deg, #2563eb, #38bdf8)',
+      [
+        formulaHtml,
+        `AT終了時点のズレが <strong>${offset}G</strong>（70枚敗北目安）、AT中の信号履歴（${lastBonusSignal}G）も未勝利波形（約27〜38G前後）と整合しています。`,
+        '念のためスランプグラフで前回ATに200枚以上の出玉増加がないことを確認のうえ、短縮天井（599G＋α）基準で判断してください。'
+      ]
+    );
+  }
+
+  inputIds.forEach(id => {
+    document.getElementById(id).addEventListener('input', judge);
+  });
+
+  // 4〜5回前の表示切り替え
+  document.getElementById('toggleExtraBtn').addEventListener('click', function() {
+    const e4 = document.getElementById('extra4');
+    const e5 = document.getElementById('extra5');
+    const isHidden = !e4.classList.contains('visible');
+    e4.classList.toggle('visible', isHidden);
+    e5.classList.toggle('visible', isHidden);
+    this.textContent = isHidden ? '－4〜5回前を隠す' : '＋4〜5回前を表示';
+  });
+
+  // 画像2のサンプル値（液晶508G / 現在79G / 前回373G / 2回前107G）をワンタップ反映
+  document.getElementById('sampleBtn').addEventListener('click', () => {
+    document.getElementById('lcdGames').value = 508;
+    document.getElementById('dataNow').value = 79;
+    document.getElementById('data1').value = 373;
+    document.getElementById('data2').value = 107;
+    document.getElementById('data3').value = '';
+    document.getElementById('data4').value = '';
+    document.getElementById('data5').value = '';
+    document.getElementById('czUnit').value = 12;
+    judge();
+  });
+
+  // クリア処理
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    ['lcdGames', ...dataIds].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    judge();
+  });
+</script>
+</body>
+</html>
